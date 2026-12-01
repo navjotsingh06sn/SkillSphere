@@ -27,8 +27,8 @@ class Settings(BaseSettings):
     admin_email: str = ""
     admin_password: str = ""
 
-    resend_api_key: str = ""
-    resend_from_email: str = ""
+    sendgrid_api_key: str = ""
+    sendgrid_from_email: str = ""
 
     cloudinary_cloud_name: str = ""
     cloudinary_api_key: str = ""

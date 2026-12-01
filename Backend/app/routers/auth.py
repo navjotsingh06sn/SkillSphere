@@ -1,4 +1,5 @@
 
+import asyncio
 import hashlib
 import logging
 import secrets
@@ -6,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,7 +24,7 @@ from app.schemas import (
     ResetPasswordInput,
 )
 from app.security import create_access_token, hash_password, verify_password
-from app.services.email_delivery import EmailDeliveryError, send_resend_email_sync
+from app.services.email_delivery import EmailDeliveryError, send_email_sync
 
 logger = logging.getLogger(__name__)
 
@@ -48,10 +49,6 @@ def get_public_user(user: User) -> dict:
 
 
 def send_reset_email(email: str, token: str) -> None:
-    if not settings.resend_api_key or not settings.resend_from_email:
-        logger.warning("Password reset requested but Resend is not configured.")
-        return
-
     reset_link = (
         settings.frontend_url.rstrip("/")
         + "/reset-password?email="
@@ -64,10 +61,7 @@ def send_reset_email(email: str, token: str) -> None:
         "It expires in 15 minutes. If you did not request this, ignore this email.\n\n"
         + reset_link
     )
-    try:
-        send_resend_email_sync(email, "Reset your SkillSphere password", text_content)
-    except EmailDeliveryError:
-        logger.exception("Could not send a SkillSphere password reset email.")
+    send_email_sync(email, "Reset your SkillSphere password", text_content)
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
 async def register(
@@ -357,7 +351,6 @@ async def logout(
 @router.post("/forgot-password")
 async def forgot_password(
     data: ForgotPasswordInput,
-    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_database),
 ):
     email = data.email.strip().lower()
@@ -382,11 +375,17 @@ async def forgot_password(
 
         await db.commit()
 
-        background_tasks.add_task(
-            send_reset_email,
-            email,
-            token,
-        )
+        try:
+            await asyncio.to_thread(send_reset_email, email, token)
+        except EmailDeliveryError as exc:
+            user.password_reset_token_hash = None
+            user.password_reset_expires_at = None
+            await db.commit()
+            logger.warning("Password reset email delivery failed (%s).", str(exc))
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="We could not send the password reset email. Please try again later.",
+            ) from None
 
     return {
         "message": (

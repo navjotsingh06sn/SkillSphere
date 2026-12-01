@@ -20,11 +20,14 @@ These checks validate API startup, route registration, input validation, authent
 - Focused assessment-question-selection, email, and proctoring checks: 9 passed.
 - Frontend production build: passed.
 - Full backend suite: 39 tests ran; 4 failures and 8 errors. The affected application/resume tests still use BSON ObjectId fixtures although the current routers require PostgreSQL UUIDs; `test_assessments.py` imports the removed `DIFFICULTY_COUNTS` symbol from the former service implementation.
-- Email checks mock the Resend SDK and do not send real email. Database-backed recruiter-to-candidate workflows are not verified by these focused checks.
+- Email checks mock the provider API and do not send real email. Database-backed recruiter-to-candidate workflows are not verified by these focused checks.
 
-## Verification on 2026-11-27
+## Verification on 2026-11-27 — SendGrid migration
 
-- Focused Resend email SDK checks: 4 passed. These mock the provider call and do not send real email.
+- Focused SendGrid email checks: 5 passed using a local SDK test double. These verify request construction, accepted/rejected responses, configuration failures, safe errors, and compatibility wrappers; they do not send real email.
+- Python compilation of all changed backend Python files: passed.
+- `git diff --check`: passed.
+- A real provider send still needs valid Render credentials and a verified sender.
 - Full backend suite not rerun; the existing full-suite limitations above remain.
 
 The smoke-check table above records results from a previous implementation and should not be treated as current full-suite verification.

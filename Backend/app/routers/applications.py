@@ -32,7 +32,7 @@ from app.schemas import (
     ApplicationStatusInput,
     ReconsiderationInput,
 )
-from app.services.email_delivery import EmailDeliveryError, send_resend_email
+from app.services.email_delivery import EmailDeliveryError, send_email
 
 logger = logging.getLogger(__name__)
 
@@ -148,7 +148,7 @@ async def deliver_shortlist_email(
             "<p>Regards,<br>SkillSphere</p>"
         )
         try:
-            message_id = await send_resend_email(
+            message_id = await send_email(
                 candidate.email,
                 subject,
                 text_content,
